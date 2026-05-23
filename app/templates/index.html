@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cluster Node Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .card-accent { height: 4px; }
+    @keyframes pop { 0%{transform:scale(.96);opacity:.4} 100%{transform:scale(1);opacity:1} }
+    .pop { animation: pop .18s ease-out; }
+  </style>
+</head>
+<body class="h-full bg-slate-100 text-slate-800">
+
+  <div class="min-h-full max-w-6xl mx-auto px-5 py-8">
+
+    <!-- ===================== Header ===================== -->
+    <header class="flex flex-wrap items-center justify-between gap-4 mb-8">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">
+          Cluster Node Portal
+        </h1>
+        <p class="text-sm text-slate-500 mt-0.5">
+          Node-server inventory across all clusters
+        </p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-sm text-slate-600">{{ user.username }}</span>
+        {% if user.role == "admin" %}
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">
+            ADMIN
+          </span>
+        {% else %}
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-600 ring-1 ring-slate-300">
+            READ-ONLY
+          </span>
+        {% endif %}
+      </div>
+    </header>
+
+    <!-- ===================== Summary ===================== -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200 px-5 py-4 shadow-sm">
+        <p class="text-xs uppercase tracking-wide text-slate-400 font-semibold">Clusters</p>
+        <p class="text-2xl font-bold text-slate-900 mt-1">{{ clusters | length }}</p>
+      </div>
+      <div class="bg-white rounded-xl ring-1 ring-slate-200 px-5 py-4 shadow-sm">
+        <p class="text-xs uppercase tracking-wide text-slate-400 font-semibold">Total Nodes</p>
+        <p id="total-nodes" class="text-2xl font-bold text-slate-900 mt-1">{{ total_nodes }}</p>
+      </div>
+      <div class="bg-white rounded-xl ring-1 ring-slate-200 px-5 py-4 shadow-sm col-span-2 sm:col-span-1">
+        <p class="text-xs uppercase tracking-wide text-slate-400 font-semibold">Access</p>
+        <p class="text-2xl font-bold text-slate-900 mt-1">
+          {{ "Editable" if user.role == "admin" else "View only" }}
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================== Cluster cards ===================== -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      {% set accents = {
+        "Amazon":   "#f59e0b",
+        "Michigan": "#2563eb",
+        "Rhino":    "#16a34a",
+        "Tahoe":    "#0891b2"
+      } %}
+      {% for c in clusters %}
+      {% set accent = accents.get(c.name, "#6366f1") %}
+      <article
+        class="cluster-card bg-white rounded-xl ring-1 ring-slate-200 shadow-sm overflow-hidden flex flex-col"
+        data-id="{{ c.id }}">
+        <div class="card-accent" style="background: {{ accent }}"></div>
+        <div class="p-5 flex flex-col gap-3 flex-1">
+
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full" style="background: {{ accent }}"></span>
+            <h2 class="font-semibold text-slate-900">{{ c.name }}</h2>
+          </div>
+
+          <!-- ---- view mode ---- -->
+          <div class="view-mode flex items-end justify-between gap-2">
+            <div>
+              <span class="count-value text-4xl font-bold text-slate-900 tabular-nums">{{ c.server_count }}</span>
+              <span class="block text-xs uppercase tracking-wide text-slate-400 font-semibold mt-0.5">nodes</span>
+            </div>
+            {% if user.role == "admin" %}
+            <button
+              class="edit-btn shrink-0 p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+              title="Edit node count" aria-label="Edit node count">
+              <!-- pencil icon -->
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
+                   fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+              </svg>
+            </button>
+            {% endif %}
+          </div>
+
+          <!-- ---- edit mode (admin only, hidden initially) ---- -->
+          {% if user.role == "admin" %}
+          <div class="edit-mode hidden items-center gap-2">
+            <input
+              type="number" min="0" step="1"
+              class="count-input w-full text-2xl font-bold text-slate-900 tabular-nums
+                     rounded-lg border border-slate-300 px-3 py-1.5
+                     focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
+            <button
+              class="save-btn shrink-0 p-2 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 transition"
+              title="Save" aria-label="Save">
+              <!-- tick icon -->
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
+                   fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+            </button>
+            <button
+              class="cancel-btn shrink-0 p-2 rounded-lg bg-slate-200 text-slate-600 hover:bg-slate-300 transition"
+              title="Cancel" aria-label="Cancel">
+              <!-- x icon -->
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
+                   fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 6 6 18M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+          {% endif %}
+
+          <p class="card-error hidden text-xs text-red-600 font-medium"></p>
+        </div>
+      </article>
+      {% endfor %}
+    </section>
+
+    <footer class="mt-10 text-center text-xs text-slate-400">
+      Cluster Node Portal &middot; signed in as <strong>{{ user.username }}</strong> ({{ user.role }})
+    </footer>
+  </div>
+
+  <script>
+    // -------- helpers --------
+    function recomputeTotal() {
+      let total = 0;
+      document.querySelectorAll(".cluster-card .count-value").forEach(function (el) {
+        total += parseInt(el.textContent.trim(), 10) || 0;
+      });
+      document.getElementById("total-nodes").textContent = total;
+    }
+
+    function setError(card, msg) {
+      const el = card.querySelector(".card-error");
+      if (!el) return;
+      if (msg) { el.textContent = msg; el.classList.remove("hidden"); }
+      else { el.textContent = ""; el.classList.add("hidden"); }
+    }
+
+    // -------- wire up each card (admin only - edit controls exist) --------
+    document.querySelectorAll(".cluster-card").forEach(function (card) {
+      const editBtn   = card.querySelector(".edit-btn");
+      if (!editBtn) return;  // read-only user: no edit controls rendered
+
+      const viewMode  = card.querySelector(".view-mode");
+      const editMode  = card.querySelector(".edit-mode");
+      const valueEl   = card.querySelector(".count-value");
+      const inputEl   = card.querySelector(".count-input");
+      const saveBtn   = card.querySelector(".save-btn");
+      const cancelBtn = card.querySelector(".cancel-btn");
+
+      function enterEdit() {
+        setError(card, "");
+        inputEl.value = valueEl.textContent.trim();
+        viewMode.classList.add("hidden");
+        editMode.classList.remove("hidden");
+        editMode.classList.add("flex");
+        inputEl.focus();
+        inputEl.select();
+      }
+
+      function exitEdit() {
+        editMode.classList.add("hidden");
+        editMode.classList.remove("flex");
+        viewMode.classList.remove("hidden");
+        setError(card, "");
+      }
+
+      async function save() {
+        const raw = inputEl.value.trim();
+        const n = Number(raw);
+        if (raw === "" || !Number.isInteger(n) || n < 0) {
+          setError(card, "Enter a whole number ≥ 0.");
+          return;
+        }
+        saveBtn.disabled = true;
+        try {
+          const resp = await fetch("/api/clusters/" + card.dataset.id, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ server_count: n }),
+          });
+          if (!resp.ok) {
+            const body = await resp.json().catch(function () { return {}; });
+            throw new Error(body.detail || ("Request failed (" + resp.status + ")"));
+          }
+          const data = await resp.json();
+          valueEl.textContent = data.server_count;
+          valueEl.classList.remove("pop"); void valueEl.offsetWidth;
+          valueEl.classList.add("pop");
+          exitEdit();
+          recomputeTotal();
+        } catch (err) {
+          setError(card, err.message);
+        } finally {
+          saveBtn.disabled = false;
+        }
+      }
+
+      editBtn.addEventListener("click", enterEdit);
+      cancelBtn.addEventListener("click", exitEdit);
+      saveBtn.addEventListener("click", save);
+      inputEl.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); save(); }
+        if (e.key === "Escape") { e.preventDefault(); exitEdit(); }
+      });
+    });
+  </script>
+</body>
+</html>
