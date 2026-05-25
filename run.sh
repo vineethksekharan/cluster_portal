@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 #
 # ./run.sh         Start the Cluster Portal.
-#                    - Docker available -> PostgreSQL + the app (docker compose)
-#                    - otherwise         -> the app on SQLite (local Python)
-#                  so it runs on any machine without failing.
+#                    - Inside a Docker container -> launch uvicorn directly
+#                      (this is the path the container CMD takes)
+#                    - On the host with Docker   -> PostgreSQL + the app
+#                      (docker compose up)
+#                    - On the host without Docker -> the app on SQLite
+#                      (local Python, no database server needed)
 # ./run.sh test    Run the test suite (SQLite - no database server needed).
 # ./run.sh reset   Wipe the database (PostgreSQL volume or SQLite file).
 #
 set -e
 cd "$(dirname "$0")"
+
+if [ -f /.dockerenv ] && [ -z "$1" ]; then
+    exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+fi
 
 setup_venv() {
     if [ ! -d ".venv" ]; then

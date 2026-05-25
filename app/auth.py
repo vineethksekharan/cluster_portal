@@ -1,8 +1,3 @@
-"""HTTP Basic authentication and role-based authorization.
-
-Users are loaded from application.properties (via app/config.py) and are
-NOT stored in the database.
-"""
 import logging
 import secrets
 
@@ -10,11 +5,26 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from .config import settings
-from .constants import ROLE_ADMIN
+from .constants import PROFILE_ADMIN
+from .database import SessionLocal
+from .models import AppUser, Profile, UserProfile
 
 logger = logging.getLogger("cluster_portal.auth")
 
 security = HTTPBasic()
+
+
+def _profiles_for(username: str) -> list[str]:
+    with SessionLocal() as session:
+        rows = (
+            session.query(Profile.profile_name)
+            .join(UserProfile, UserProfile.profile_id == Profile.profile_id)
+            .join(AppUser, AppUser.user_id == UserProfile.user_id)
+            .filter(AppUser.username == username)
+            .all()
+        )
+    return [name for (name,) in rows]
+
 
 def get_current_user(
     credentials: HTTPBasicCredentials = Depends(security),
@@ -35,11 +45,16 @@ def get_current_user(
             headers={"WWW-Authenticate": "Basic"},
         )
 
-    return {"username": credentials.username, "role": user["role"]}
+    profiles = _profiles_for(credentials.username)
+    return {
+        "username": credentials.username,
+        "profiles": profiles,
+        "is_admin": PROFILE_ADMIN in profiles,
+    }
 
 
 def require_admin(user: dict = Depends(get_current_user)) -> dict:
-    if user["role"] != ROLE_ADMIN:
+    if not user["is_admin"]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Administrator privileges are required to edit clusters.",

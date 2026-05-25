@@ -1,14 +1,20 @@
 import os
 from pathlib import Path
 
-from .constants import ROLE_ADMIN, ROLE_READONLY
+from .constants import PROFILE_ADMIN, PROFILE_READONLY
+from .crypto import decrypt
+
+DEFAULT_PROFILE = "dev"
+PROFILE_ENV_VAR = "APP_PROFILE"
+
+BASE_PROPERTIES = "application.properties"
+PROFILE_PROPERTIES_TEMPLATE = "application-{profile}.properties"
 
 
-def load_properties(path: str = "application.properties") -> dict[str, str]:
+def load_properties(path: str) -> dict[str, str]:
     props: dict[str, str] = {}
 
     file_path = Path(path)
-
     if not file_path.exists():
         return props
 
@@ -20,15 +26,29 @@ def load_properties(path: str = "application.properties") -> dict[str, str]:
 
         if "=" in line:
             key, value = line.split("=", 1)
-            props[key.strip()] = value.strip()
+            props[key.strip()] = decrypt(value.strip())
 
     return props
 
 
+def load_layered_properties() -> dict[str, str]:
+    merged = load_properties(BASE_PROPERTIES)
+
+    profile = os.getenv(PROFILE_ENV_VAR, DEFAULT_PROFILE).strip().lower()
+    if profile and profile != "dev":
+        overlay = load_properties(
+            PROFILE_PROPERTIES_TEMPLATE.format(profile=profile)
+        )
+        merged.update(overlay)
+
+    return merged
+
+
 class Settings:
     def __init__(self) -> None:
-        props = load_properties()
+        props = load_layered_properties()
 
+        self.profile = os.getenv(PROFILE_ENV_VAR, DEFAULT_PROFILE).strip().lower()
         self.database_url = self._build_database_url(props)
 
         admin_user = props.get("auth.admin.username", "admin")
@@ -40,14 +60,14 @@ class Settings:
                     "ADMIN_PASSWORD",
                     props.get("auth.admin.password", "admin"),
                 ),
-                "role": ROLE_ADMIN,
+                "profile": PROFILE_ADMIN,
             },
             readonly_user: {
                 "password": os.getenv(
                     "READONLY_PASSWORD",
                     props.get("auth.readonly.password", "readonly"),
                 ),
-                "role": ROLE_READONLY,
+                "profile": PROFILE_READONLY,
             },
         }
 

@@ -28,7 +28,7 @@
       </div>
       <div class="flex items-center gap-3">
         <span class="text-sm text-slate-600">{{ user.username }}</span>
-        {% if user.role == "admin" %}
+        {% if user.is_admin %}
           <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">
             ADMIN
           </span>
@@ -53,7 +53,7 @@
       <div class="bg-white rounded-xl ring-1 ring-slate-200 px-5 py-4 shadow-sm col-span-2 sm:col-span-1">
         <p class="text-xs uppercase tracking-wide text-slate-400 font-semibold">Access</p>
         <p class="text-2xl font-bold text-slate-900 mt-1">
-          {{ "Editable" if user.role == "admin" else "View only" }}
+          {{ "Editable" if user.is_admin else "View only" }}
         </p>
       </div>
     </section>
@@ -85,7 +85,7 @@
               <span class="count-value text-4xl font-bold text-slate-900 tabular-nums">{{ c.server_count }}</span>
               <span class="block text-xs uppercase tracking-wide text-slate-400 font-semibold mt-0.5">nodes</span>
             </div>
-            {% if user.role == "admin" %}
+            {% if user.is_admin %}
             <button
               class="edit-btn shrink-0 p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
               title="Edit node count" aria-label="Edit node count">
@@ -100,10 +100,10 @@
           </div>
 
           <!-- ---- edit mode (admin only, hidden initially) ---- -->
-          {% if user.role == "admin" %}
+          {% if user.is_admin %}
           <div class="edit-mode hidden items-center gap-2">
             <input
-              type="number" min="0" step="1"
+              type="number" min="0" max="{{ max_node_count }}" step="1" inputmode="numeric"
               class="count-input w-full text-2xl font-bold text-slate-900 tabular-nums
                      rounded-lg border border-slate-300 px-3 py-1.5
                      focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
@@ -135,7 +135,7 @@
     </section>
 
     <footer class="mt-10 text-center text-xs text-slate-400">
-      Cluster Node Portal &middot; signed in as <strong>{{ user.username }}</strong> ({{ user.role }})
+      Cluster Node Portal &middot; signed in as <strong>{{ user.username }}</strong> ({{ user.profiles | join(", ") }})
     </footer>
   </div>
 
@@ -185,11 +185,19 @@
         setError(card, "");
       }
 
+      const MAX_NODE_COUNT = {{ max_node_count }};
+
       async function save() {
         const raw = inputEl.value.trim();
+        // Strict digits-only check first — catches "abc", "1.5", "1e3",
+        // "-5", whitespace, scientific notation, anything non-digit.
+        if (!/^\d+$/.test(raw)) {
+          setError(card, "Enter a whole number between 0 and " + MAX_NODE_COUNT.toLocaleString() + ".");
+          return;
+        }
         const n = Number(raw);
-        if (raw === "" || !Number.isInteger(n) || n < 0) {
-          setError(card, "Enter a whole number ≥ 0.");
+        if (n > MAX_NODE_COUNT) {
+          setError(card, "Maximum is " + MAX_NODE_COUNT.toLocaleString() + ".");
           return;
         }
         saveBtn.disabled = true;
